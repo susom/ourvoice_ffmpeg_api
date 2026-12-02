@@ -44,6 +44,7 @@ curl -X PUT -H 'Content-Type: audio/x-wav' --upload-file apple.wav {SIGNED_URL}}
 - Runtime: Node.js 22
 - Trigger: `google.storage.object.finalize` on bucket `transform_ov_walk_files`
 - Destination bucket: `ov_walk_files`
+- `uuid` is pinned to 11.1.1 via overrides because 12+ is ESM-only and breaks `require()` in Cloud Functions
 
 ## Deployment
 

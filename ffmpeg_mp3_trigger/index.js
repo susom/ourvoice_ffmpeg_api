@@ -1,5 +1,5 @@
 const ffmpegPath = require('@ffmpeg-installer/ffmpeg').path;
-const ffmpeg = require('fluent-ffmpeg');
+const { spawn } = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -14,8 +14,6 @@ if (fs.existsSync(keyFilename))
     storage = new Storage({ projectId, keyFilename });
 else
     storage = new Storage({ projectId });
-
-ffmpeg.setFfmpegPath(ffmpegPath);
 
 /**
  * HTTP Cloud Function.
@@ -81,23 +79,30 @@ exports.ffmpegTrigger = async (file, context) => {
 
 function processAudio(tempFilePath, tempOutputPath) {
     return new Promise((resolve, reject) => {
-        ffmpeg(tempFilePath)
-            .audioBitrate('192k')
-            .audioChannels(2)
-            .audioFrequency(44100)
-            .noVideo()
-            .save(`${tempOutputPath}`)
-            .on('start', function (commandLine) {
-                console.log('Spawned Ffmpeg with command: ' + commandLine);
-            })
-            .on('error', function (err) {
-                console.log('An error occurred: ' + err.message);
-                return reject(new Error(err))
-            })
-            .on('end', function () {
+        const args = [
+            '-i', tempFilePath,
+            '-ab', '192k',
+            '-ac', '2',
+            '-ar', '44100',
+            '-vn',
+            tempOutputPath
+        ];
+        console.log('Spawned Ffmpeg with command: ' + ffmpegPath + ' ' + args.join(' '));
+        const proc = spawn(ffmpegPath, args);
+        let stderr = '';
+        proc.stderr.on('data', (data) => { stderr += data.toString(); });
+        proc.on('error', (err) => {
+            console.log('An error occurred: ' + err.message);
+            reject(err);
+        });
+        proc.on('close', (code) => {
+            if (code !== 0) {
+                console.log('ffmpeg stderr: ' + stderr);
+                reject(new Error(`ffmpeg exited with code ${code}`));
+            } else {
                 console.log(`Processing finished, Mp3 created at ${tempOutputPath} !`);
-                return resolve()
-            })
-
+                resolve();
+            }
+        });
     })
 }
